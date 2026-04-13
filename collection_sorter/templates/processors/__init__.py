@@ -26,6 +26,7 @@ from collection_sorter.templates.processors.video import (
     VideoProcessorTemplate,
     VideoProcessorValidator,
 )
+from collection_sorter.templates.processors.sort import SortProcessor
 
 __all__ = [
     # Base classes
@@ -46,4 +47,6 @@ __all__ = [
     # Video processor
     "VideoProcessorTemplate",
     "VideoProcessorValidator",
+    # Sort processor
+    "SortProcessor",
 ]

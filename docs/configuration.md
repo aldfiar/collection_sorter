@@ -112,6 +112,20 @@ zip:
   compression_level: 6     # Compression level (0-9)
 ```
 
+#### Sort Configuration
+
+```yaml
+sort:
+  unarchive: false          # Extract archives into root folders after sorting
+  archive_extensions:        # File extensions recognized as archives
+    - .zip
+    - .rar
+    - .7z
+    - .tar
+    - .gz
+    - .bz2
+```
+
 ## Using Environment Variables
 
 You can set configuration values using environment variables prefixed with `COLLECTION_SORTER_`. 

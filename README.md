@@ -1,10 +1,11 @@
 # Collection Sorter
 
-A powerful command-line tool for organizing and processing various file collections, including manga, videos, and general file renaming operations. Features include interactive mode, progress tracking, and customizable configuration.
+A powerful command-line tool for organizing and processing various file collections, including manga, videos, general file renaming operations, and automatic folder sorting. Features include interactive mode, progress tracking, and customizable configuration.
 
 ## Features
 
 - **Media Organization**: Organize manga, videos, and general files with intelligent sorting
+- **Folder Sorting**: Automatically group loose files into subfolders by name similarity, with duplicate detection and archive extraction
 - **Batch Operations**: Process multiple files and directories in a single command
 - **Archive Support**: Create and manage ZIP archives from collections
 - **Interactive Mode**: Preview changes with confirmation prompts
@@ -31,7 +32,7 @@ The project features a modern processor architecture with:
 - **Type-safe validation** using generics and Pydantic models
 - **Comprehensive error handling** with detailed error messages
 - **Extensible validation framework** for custom processors
-- **Template method implementations** for manga, video, and rename operations
+- **Template method implementations** for manga, video, rename, and sort operations
 
 ## Installation
 
@@ -129,13 +130,34 @@ collection-sorter video <source_directories...> [OPTIONS]
 
 The video command detects season and episode information in formats like `S01E01` or `1x01`.
 
+### Folder Sorting
+
+Sort loose files into subfolders by name similarity:
+
+```bash
+collection-sorter sort <source_directory> [OPTIONS]
+```
+
+The sort command scans a directory and organizes loose files into subfolders based on extracted root names. It matches files to existing folders or creates new ones, resolves duplicate downloads, and optionally extracts archives.
+
+**How it works:**
+1. Scans for existing subfolders and loose files
+2. Extracts root names from filenames (e.g., `win_winry #543.zip` -> `win_winry`)
+3. Matches files to existing folders (exact then prefix match) or creates new ones
+4. Resolves duplicates by keeping the largest valid archive
+5. Moves files into their target folders
+6. Optionally extracts all archives (`--unarchive`)
+
+**Sort-specific options:**
+- `-u, --unarchive`: Extract all archives into their root folders after sorting
+
 ## Common Options
 
 All commands support these options:
 
-- `-d, --destination PATH`: Specify output directory
-- `-a, --archive`: Create archives of processed files
-- `-m, --move`: Remove source files after processing
+- `-d, --destination PATH`: Specify output directory (not available for `sort`)
+- `-a, --archive`: Create archives of processed files (not available for `sort`)
+- `-m, --move`: Remove source files after processing (not available for `sort`)
 - `--dry-run`: Simulate operations without making changes
 - `-i, --interactive`: Enable interactive mode with confirmation prompts
 - `-v, --verbose`: Enable verbose output
@@ -190,6 +212,16 @@ video:
     - .mkv
     - .avi
     - .mov
+
+sort:
+  unarchive: false
+  archive_extensions:
+    - .zip
+    - .rar
+    - .7z
+    - .tar
+    - .gz
+    - .bz2
 ```
 
 Generate a configuration template:
@@ -227,6 +259,21 @@ collection-sorter manga ~/Downloads/manga -v
 6. Configure duplicate handling:
 ```bash
 collection-sorter rename ~/Files -d ~/Organized --duplicate-strategy rename_new
+```
+
+7. Sort loose files into subfolders by name:
+```bash
+collection-sorter sort ~/Downloads/collection
+```
+
+8. Sort files and extract all archives:
+```bash
+collection-sorter sort ~/Downloads/collection --unarchive
+```
+
+9. Preview sort changes without modifying files:
+```bash
+collection-sorter sort ~/Downloads/collection --dry-run -v
 ```
 
 ## Development
@@ -306,6 +353,7 @@ collection_sorter/
 │   ├── base.py                # Validation framework
 │   ├── manga.py               # Manga processor with validation
 │   ├── rename.py              # Rename processor with validation
+│   ├── sort.py                # Folder sort processor
 │   └── video.py               # Video processor with validation
 ├── config/                     # Configuration management
 ├── files/                      # File handling utilities

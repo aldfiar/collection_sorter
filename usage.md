@@ -16,9 +16,33 @@ These options are available for all commands:
                             Log level
 -i, --interactive            Enable interactive mode with confirmation prompts
 --dry-run                    Simulate operations without making changes
+--duplicate-strategy [skip|rename_new|rename_existing|overwrite|move_to_duplicates|ask]
+                            Strategy for handling duplicate files
+--duplicates-dir PATH        Directory to move duplicate files to
 --version                    Show version and exit
 --help                       Show help message and exit
 ```
+
+### Generate Configuration Command
+
+```
+collection-sorter generate-config [OPTIONS]
+```
+
+The generate-config command creates a configuration template with default values.
+
+**Options:**
+- `-f, --format [yaml|json|toml]`: Output format for the configuration template (default: yaml)
+- `-o, --output PATH`: Output file for the configuration template (if not specified, prints to stdout)
+
+**Example:**
+```bash
+collection-sorter generate-config -f yaml -o ~/.config/collection_sorter/config.yaml
+```
+
+This command will:
+1. Generate a configuration template in YAML format
+2. Save it to the specified file path
 
 ### Manga Sorting Command
 
@@ -101,6 +125,8 @@ The video command standardizes video filenames based on patterns, supporting var
 
 **Options:**
 - `-d, --destination PATH`: Output directory
+- `-a, --archive`: Create archives of processed files
+- `-m, --move`: Remove source files after processing
 
 **Example:**
 ```bash
@@ -116,18 +142,55 @@ This command will:
 
 ### Configuration Files
 
-Create a configuration file to store default settings:
+Create a configuration file to store default settings. The configuration is organized in sections:
 
 ```yaml
-# ~/.collection_sorter.yaml
-destination: ~/Organized
-archive: true
-move: false
-dry_run: false
-interactive: true
-verbose: false
-log_file: ~/.collection_sorter.log
-log_level: INFO
+# ~/.config/collection_sorter/config.yaml
+
+# Core collection processing configuration
+collection:
+  destination: ~/Organized
+  archive: true
+  move: false
+  dry_run: false
+  duplicate_strategy: rename_new
+  duplicates_dir: ~/Duplicates
+
+# Logging configuration
+logging:
+  verbose: false
+  log_file: ~/.collection_sorter.log
+  log_level: INFO
+
+# User interface configuration
+ui:
+  interactive: true
+  progress_bars: true
+  color_output: true
+
+# Command-specific settings
+manga:
+  author_folders: false
+  template: null
+
+video:
+  subtitle_extensions:
+    - .srt
+    - .sub
+    - .ass
+  video_extensions:
+    - .mp4
+    - .mkv
+    - .avi
+    - .mov
+
+rename:
+  patterns: {}
+  recursive: true
+
+zip:
+  nested: false
+  compression_level: 6
 ```
 
 ### Environment Variables
@@ -135,10 +198,10 @@ log_level: INFO
 You can also set configuration through environment variables prefixed with `COLLECTION_SORTER_`:
 
 ```bash
-export COLLECTION_SORTER_DESTINATION=~/Organized
-export COLLECTION_SORTER_ARCHIVE=true
-export COLLECTION_SORTER_MOVE=false
-export COLLECTION_SORTER_INTERACTIVE=true
+export COLLECTION_SORTER_COLLECTION_DESTINATION=~/Organized
+export COLLECTION_SORTER_COLLECTION_ARCHIVE=true
+export COLLECTION_SORTER_COLLECTION_MOVE=false
+export COLLECTION_SORTER_UI_INTERACTIVE=true
 ```
 
 ### Logging
@@ -174,3 +237,25 @@ This allows you to:
 1. See exactly what would be archived
 2. Verify the operations before committing to them
 3. Ensure no unexpected changes will occur
+
+### Handling Duplicates
+
+Specify how to handle duplicate files:
+
+```bash
+collection-sorter rename ~/Downloads/Photos -d ~/Pictures --duplicate-strategy rename_new
+```
+
+Available strategies:
+- `skip`: Skip duplicate files
+- `rename_new`: Rename the new file (e.g., adds a number suffix)
+- `rename_existing`: Rename the existing file
+- `overwrite`: Replace the existing file
+- `move_to_duplicates`: Move duplicates to a separate directory
+- `ask`: Prompt for action when a duplicate is found
+
+When using `move_to_duplicates`, specify the directory:
+
+```bash
+collection-sorter rename ~/Downloads/Photos -d ~/Pictures --duplicate-strategy move_to_duplicates --duplicates-dir ~/Duplicates
+```

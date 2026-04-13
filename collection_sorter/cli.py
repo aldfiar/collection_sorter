@@ -230,6 +230,32 @@ def video(ctx, **kwargs):
     handle_video_command(ctx)
 
 
+@cli.command()
+@click.argument(
+    "source_dir", required=True, type=click.Path(exists=True, file_okay=False)
+)
+@add_options(common_options)
+@click.option(
+    "--unarchive",
+    "-u",
+    is_flag=True,
+    help="Extract all archives into their root folders after sorting",
+)
+@click.pass_context
+def sort(ctx, **kwargs):
+    """
+    Sort loose files into subfolders by name similarity.
+
+    Organizes files in SOURCE_DIR by matching them to existing subfolders
+    or creating new ones based on extracted root names.
+
+    SOURCE_DIR: The directory containing files and subfolders to organize.
+    """
+    from collection_sorter.cli_patterns import handle_sort_command
+
+    handle_sort_command(ctx)
+
+
 def main():
     """Entry point for the application"""
     try:

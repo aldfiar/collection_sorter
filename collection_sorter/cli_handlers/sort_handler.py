@@ -11,6 +11,7 @@ from typing import Any, Dict, List, Optional
 import click
 
 from collection_sorter.config.config_manager import config_manager
+from collection_sorter.project_logging import console
 from collection_sorter.result import ErrorType, OperationError, Result
 
 from .base_handler import CommandHandler
@@ -95,6 +96,49 @@ class SortCommandHandler(CommandHandler):
                 source_exception=e,
             )
             return Result.failure([error])
+
+    def handle_result(
+        self, result: Result[Dict[str, Any], List[OperationError]]
+    ) -> Dict[str, Any]:
+        """Handle the result of the sort command with sort-specific output.
+
+        Args:
+            result: Result of the command
+
+        Returns:
+            Dictionary with success status and statistics
+        """
+        if result.is_success():
+            stats = result.unwrap()
+            files_moved = stats.get("files_moved", 0)
+            files_deleted = stats.get("files_deleted", 0)
+            folders_created = stats.get("folders_created", 0)
+            archives_extracted = stats.get("archives_extracted", 0)
+
+            dry_run_tag = " [DRY RUN]" if self.dry_run else ""
+            console.print(
+                f"[green]{dry_run_tag} Sorted {files_moved} files "
+                f"into {folders_created} new folders[/green]"
+            )
+            if files_deleted:
+                console.print(
+                    f"[yellow]{dry_run_tag} Removed {files_deleted} "
+                    f"duplicate files[/yellow]"
+                )
+            if archives_extracted:
+                console.print(
+                    f"[green]{dry_run_tag} Extracted {archives_extracted} "
+                    f"archives[/green]"
+                )
+
+            return stats
+        else:
+            errors = result.error()
+            console.print(f"[red]Sort failed with {len(errors)} errors:[/red]")
+            for i, error in enumerate(errors):
+                console.print(f"[red]{i+1}. {error}[/red]")
+
+            return {"success": False, "errors": errors}
 
     @classmethod
     def from_click_context(cls, ctx: click.Context) -> "SortCommandHandler":

@@ -46,9 +46,7 @@ class TestExtractRootName(unittest.TestCase):
 
     def test_multi_word_name(self):
         """Alice Cookie - Candycookie #19.zip -> Alice Cookie - Candycookie"""
-        result = self.processor._extract_root_name(
-            "Alice Cookie - Candycookie #19.zip"
-        )
+        result = self.processor._extract_root_name("Alice Cookie - Candycookie #19.zip")
         self.assertEqual(result, "Alice Cookie - Candycookie")
 
     def test_already_clean(self):
@@ -78,9 +76,7 @@ class TestExtractRootName(unittest.TestCase):
 
     def test_hash_duplicate(self):
         """Chunmomo _ 蠢沫沫momo #518(1).zip -> Chunmomo _ 蠢沫沫momo"""
-        result = self.processor._extract_root_name(
-            "Chunmomo _ 蠢沫沫momo #518(1).zip"
-        )
+        result = self.processor._extract_root_name("Chunmomo _ 蠢沫沫momo #518(1).zip")
         self.assertEqual(result, "Chunmomo _ 蠢沫沫momo")
 
     def test_dash_name_no_issue(self):
@@ -159,9 +155,7 @@ class TestMatchToFolder(unittest.TestCase):
     def test_longest_prefix_match(self):
         """Prefer longest prefix match."""
         folders = self._make_folders(["Alice", "Alice Cookie"])
-        result = self.processor._match_to_folder(
-            "Alice Cookie - Candycookie", folders
-        )
+        result = self.processor._match_to_folder("Alice Cookie - Candycookie", folders)
         self.assertIsNotNone(result)
         self.assertEqual(result.name, "Alice Cookie")
 
@@ -220,20 +214,16 @@ class TestResolveDuplicates(unittest.TestCase):
         """Same issue number: keep largest valid archive."""
         f_small = self._create_file("Artist #25.zip", 50, is_archive=True)
         f_big = self._create_file("Artist #25(1).zip", 200, is_archive=True)
-        to_keep, to_delete = self.processor._resolve_duplicates(
-            [f_small, f_big]
-        )
+        to_keep, to_delete = self.processor._resolve_duplicates([f_small, f_big])
         self.assertEqual(len(to_keep), 1)
         self.assertEqual(len(to_delete), 1)
         self.assertIn(f_big, to_keep)
 
     def test_part_file_deleted(self):
-        """ .part file is considered invalid, deleted."""
+        """.part file is considered invalid, deleted."""
         f_valid = self._create_file("Artist #25.zip", 100, is_archive=True)
         f_part = self._create_file("Artist #25(1).zip.part", 50)
-        to_keep, to_delete = self.processor._resolve_duplicates(
-            [f_valid, f_part]
-        )
+        to_keep, to_delete = self.processor._resolve_duplicates([f_valid, f_part])
         self.assertEqual(len(to_keep), 1)
         self.assertIn(f_valid, to_keep)
 
@@ -242,9 +232,7 @@ class TestResolveDuplicates(unittest.TestCase):
         f_zip = self._create_file("Artist #25.zip", 100, is_archive=True)
         f_dir = self.temp_dir / "Artist #25"
         f_dir.mkdir()
-        to_keep, to_delete = self.processor._resolve_duplicates(
-            [f_zip, f_dir]
-        )
+        to_keep, to_delete = self.processor._resolve_duplicates([f_zip, f_dir])
         self.assertEqual(len(to_keep), 2)
         self.assertEqual(len(to_delete), 0)
 
@@ -369,7 +357,7 @@ class TestFullSortWorkflow(unittest.TestCase):
         self.assertFalse((self.temp_dir / "Artist").exists())
 
     def test_sort_skips_macos_resource_forks(self):
-        """ ._ resource fork files are ignored."""
+        """._ resource fork files are ignored."""
         (self.temp_dir / "._Artist #1.zip").write_bytes(b"x" * 50)
         self._create_zip(self.temp_dir / "Artist #1.zip")
 
@@ -395,12 +383,8 @@ class TestFullSortWorkflow(unittest.TestCase):
         self.assertTrue(result.is_success())
         self.assertTrue((self.temp_dir / "ArtistA").exists())
         self.assertTrue((self.temp_dir / "ArtistB").exists())
-        self.assertTrue(
-            (self.temp_dir / "ArtistA" / "ArtistA #1.zip").exists()
-        )
-        self.assertTrue(
-            (self.temp_dir / "ArtistB" / "ArtistB #10.zip").exists()
-        )
+        self.assertTrue((self.temp_dir / "ArtistA" / "ArtistA #1.zip").exists())
+        self.assertTrue((self.temp_dir / "ArtistB" / "ArtistB #10.zip").exists())
 
     def test_sort_prefix_match_to_existing_folder(self):
         """File with underscore suffix matches existing folder."""
@@ -433,9 +417,7 @@ class TestUnarchiveOption(unittest.TestCase):
             zf.writestr("page1.jpg", "image data")
             zf.writestr("page2.jpg", "image data 2")
 
-        processor = SortProcessor(
-            source_path=self.temp_dir, unarchive=True
-        )
+        processor = SortProcessor(source_path=self.temp_dir, unarchive=True)
         result = processor.execute()
 
         self.assertTrue(result.is_success())
@@ -480,6 +462,125 @@ class TestUnarchiveOption(unittest.TestCase):
         artist_folder = self.temp_dir / "Artist"
         self.assertTrue((artist_folder / "Artist #1.zip").exists())
         self.assertFalse((artist_folder / "page1.jpg").exists())
+
+
+class TestArchivesOnlyOption(unittest.TestCase):
+    """Tests for the archives-only mode."""
+
+    def setUp(self):
+        self.temp_dir = Path(tempfile.mkdtemp())
+
+    def tearDown(self):
+        shutil.rmtree(self.temp_dir)
+
+    def _create_zip(self, path: Path, size: int = 100) -> Path:
+        """Create a valid zip file."""
+        with zipfile.ZipFile(path, "w") as zf:
+            zf.writestr("content.txt", "x" * size)
+        return path
+
+    def test_archives_only_ignores_loose_files(self):
+        """Non-archive files stay untouched, archives still sorted."""
+        folder = self.temp_dir / "Artist"
+        folder.mkdir()
+        self._create_zip(self.temp_dir / "Artist #1.zip")
+        loose_image = self.temp_dir / "0f93a22174b3ea.jpg"
+        loose_image.write_bytes(b"x" * 50)
+
+        processor = SortProcessor(source_path=self.temp_dir, archives_only=True)
+        result = processor.execute()
+
+        self.assertTrue(result.is_success())
+        # Archive moved into the folder
+        self.assertTrue((folder / "Artist #1.zip").exists())
+        # Loose image untouched at root level, no folder created for it
+        self.assertTrue(loose_image.exists())
+        self.assertFalse((self.temp_dir / "0f93a22174b3ea.jpg.jpg").exists())
+
+    def test_archives_only_with_unarchive(self):
+        """Archives-only combined with unarchive extracts zips, ignores images."""
+        loose_image = self.temp_dir / "hash_named_image.png"
+        loose_image.write_bytes(b"x" * 50)
+        zip_path = self.temp_dir / "Artist #1.zip"
+        with zipfile.ZipFile(zip_path, "w") as zf:
+            zf.writestr("page1.jpg", "image data")
+
+        processor = SortProcessor(
+            source_path=self.temp_dir, unarchive=True, archives_only=True
+        )
+        result = processor.execute()
+
+        self.assertTrue(result.is_success())
+        stats = result.unwrap()
+        self.assertGreater(stats["archives_extracted"], 0)
+
+        # Zip extracted into folder, archive removed
+        artist_folder = self.temp_dir / "Artist"
+        self.assertTrue((artist_folder / "page1.jpg").exists())
+        self.assertFalse((artist_folder / "Artist #1.zip").exists())
+        # Loose image untouched
+        self.assertTrue(loose_image.exists())
+
+    def test_archives_only_dry_run(self):
+        """Dry run makes no changes in archives-only mode."""
+        self._create_zip(self.temp_dir / "Artist #1.zip")
+        loose_image = self.temp_dir / "leftalone.jpg"
+        loose_image.write_bytes(b"x" * 50)
+
+        processor = SortProcessor(
+            source_path=self.temp_dir, archives_only=True, dry_run=True
+        )
+        result = processor.execute()
+
+        self.assertTrue(result.is_success())
+        # Nothing moved, nothing created
+        self.assertTrue((self.temp_dir / "Artist #1.zip").exists())
+        self.assertTrue(loose_image.exists())
+        self.assertFalse((self.temp_dir / "Artist").exists())
+
+    def test_archives_only_includes_non_zip_archives(self):
+        """Non-zip archives (e.g. .rar) are still grouped in archives-only mode."""
+        rar_path = self.temp_dir / "Artist #1.rar"
+        rar_path.write_bytes(b"x" * 50)
+        loose_image = self.temp_dir / "leftalone.jpg"
+        loose_image.write_bytes(b"x" * 50)
+
+        processor = SortProcessor(source_path=self.temp_dir, archives_only=True)
+        result = processor.execute()
+
+        self.assertTrue(result.is_success())
+        artist_folder = self.temp_dir / "Artist"
+        self.assertTrue((artist_folder / "Artist #1.rar").exists())
+        self.assertTrue(loose_image.exists())
+
+    def test_default_processes_all_files(self):
+        """Without archives_only, non-archive loose files are sorted as usual."""
+        loose_file = self.temp_dir / "photo.ts0RuBna"
+        loose_file.write_bytes(b"x" * 50)
+
+        processor = SortProcessor(source_path=self.temp_dir)
+        result = processor.execute()
+
+        self.assertTrue(result.is_success())
+        # The file gets grouped by its root name ("photo") and moved
+        self.assertFalse(loose_file.exists())
+        self.assertTrue((self.temp_dir / "photo" / "photo.ts0RuBna").exists())
+
+    def test_default_mode_self_target_file_skipped(self):
+        """A file colliding with its own target folder is skipped, not an error."""
+        loose_image = self.temp_dir / "image.jpg"
+        loose_image.write_bytes(b"x" * 50)
+
+        processor = SortProcessor(source_path=self.temp_dir)
+        with self.assertLogs("processors.sort", level="WARNING") as logs:
+            result = processor.execute()
+
+        self.assertTrue(result.is_success())
+        # The file stays in place, skipped with a warning
+        self.assertTrue(loose_image.exists())
+        self.assertTrue(
+            any("would be its own target folder" in line for line in logs.output)
+        )
 
 
 class TestInvalidInput(unittest.TestCase):
@@ -546,20 +647,14 @@ class TestComplexScenario(unittest.TestCase):
         self._create_zip(self.temp_dir / "Disharmonica #10.zip")
 
         # Create loose files needing new folders
-        self._create_zip(
-            self.temp_dir / "Rea Ready - Alison Lip - Ari #25.zip", 300
-        )
-        self._create_zip(
-            self.temp_dir / "Rea Ready - Alison Lip - Ari #25(1).zip", 100
-        )
-        self._create_zip(
-            self.temp_dir / "Rea Ready - Alison Lip - Ari #28.zip"
-        )
+        self._create_zip(self.temp_dir / "Rea Ready - Alison Lip - Ari #25.zip", 300)
+        self._create_zip(self.temp_dir / "Rea Ready - Alison Lip - Ari #25(1).zip", 100)
+        self._create_zip(self.temp_dir / "Rea Ready - Alison Lip - Ari #28.zip")
 
         # Create a .part file (incomplete download)
-        (self.temp_dir / "Rea Ready - Alison Lip - Ari #25(1).ts0RuBna.zip.part").write_bytes(
-            b"x" * 50
-        )
+        (
+            self.temp_dir / "Rea Ready - Alison Lip - Ari #25(1).ts0RuBna.zip.part"
+        ).write_bytes(b"x" * 50)
 
         processor = SortProcessor(source_path=self.temp_dir)
         result = processor.execute()
@@ -568,22 +663,14 @@ class TestComplexScenario(unittest.TestCase):
         stats = result.unwrap()
 
         # Check existing folders got their files
-        self.assertTrue(
-            (self.temp_dir / "win_winry" / "win_winry #543.zip").exists()
-        )
-        self.assertTrue(
-            (self.temp_dir / "Byoru" / "Byoru #724.zip").exists()
-        )
+        self.assertTrue((self.temp_dir / "win_winry" / "win_winry #543.zip").exists())
+        self.assertTrue((self.temp_dir / "Byoru" / "Byoru #724.zip").exists())
 
         # Check new folder was created
         rea_folder = self.temp_dir / "Rea Ready - Alison Lip - Ari"
         self.assertTrue(rea_folder.exists())
-        self.assertTrue(
-            (rea_folder / "Rea Ready - Alison Lip - Ari #25.zip").exists()
-        )
-        self.assertTrue(
-            (rea_folder / "Rea Ready - Alison Lip - Ari #28.zip").exists()
-        )
+        self.assertTrue((rea_folder / "Rea Ready - Alison Lip - Ari #25.zip").exists())
+        self.assertTrue((rea_folder / "Rea Ready - Alison Lip - Ari #28.zip").exists())
 
         # Check duplicate was deleted
         self.assertEqual(stats["files_deleted"], 2)  # (1).zip and .part

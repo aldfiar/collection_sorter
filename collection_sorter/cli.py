@@ -241,6 +241,12 @@ def video(ctx, **kwargs):
     is_flag=True,
     help="Extract all archives into their root folders after sorting",
 )
+@click.option(
+    "--archives-only",
+    "-a",
+    is_flag=True,
+    help="Process only archive files, leaving other loose files untouched",
+)
 @click.pass_context
 def sort(ctx, **kwargs):
     """

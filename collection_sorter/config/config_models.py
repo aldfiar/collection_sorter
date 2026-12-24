@@ -139,6 +139,9 @@ class SortConfig(BaseModel):
     unarchive: bool = Field(
         False, description="Extract archives into root folders after sorting"
     )
+    archives_only: bool = Field(
+        False, description="Process only archive files, ignoring other loose files"
+    )
     archive_extensions: List[str] = Field(
         default_factory=lambda: [".zip", ".rar", ".7z", ".tar", ".gz", ".bz2"],
         description="File extensions recognized as archives",

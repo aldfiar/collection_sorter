@@ -82,6 +82,26 @@ class TestSortCommandHandler(unittest.TestCase):
         stats = result.unwrap()
         self.assertGreater(stats["archives_extracted"], 0)
 
+    def test_handler_archives_only_option(self):
+        """Handler passes archives_only option to processor."""
+        folder = self.temp_dir / "Artist"
+        folder.mkdir()
+        self._create_zip(self.temp_dir / "Artist #1.zip")
+        loose_image = self.temp_dir / "leftalone.jpg"
+        loose_image.write_bytes(b"x" * 50)
+
+        handler = SortCommandHandler(
+            sources=[str(self.temp_dir)],
+            archives_only=True,
+        )
+        result = handler.handle()
+
+        self.assertTrue(result.is_success())
+        # Archive sorted into the folder
+        self.assertTrue((folder / "Artist #1.zip").exists())
+        # Loose image untouched
+        self.assertTrue(loose_image.exists())
+
     def test_handler_invalid_source(self):
         """Handler returns failure for non-existent source."""
         handler = SortCommandHandler(
@@ -114,6 +134,31 @@ class TestSortCommandHandler(unittest.TestCase):
 
         self.assertEqual(handler.sources, [str(self.temp_dir)])
         self.assertTrue(handler.dry_run)
+
+    def test_from_click_context_archives_only(self):
+        """Handler reads archives_only flag from Click context."""
+        ctx = MagicMock(spec=click.Context)
+        ctx.params = {
+            "source_dir": str(self.temp_dir),
+            "dry_run": False,
+            "interactive": False,
+            "unarchive": False,
+            "archives_only": True,
+            "duplicate_strategy": None,
+            "duplicates_dir": None,
+            "config": None,
+            "verbose": False,
+            "log_file": None,
+            "log_level": None,
+        }
+
+        with patch(
+            "collection_sorter.cli_handlers.sort_handler.config_manager"
+        ) as mock_config:
+            mock_config.get_command_config.return_value = {}
+            handler = SortCommandHandler.from_click_context(ctx)
+
+        self.assertTrue(handler.archives_only)
 
 
 if __name__ == "__main__":

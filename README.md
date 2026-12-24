@@ -148,8 +148,37 @@ The sort command scans a directory and organizes loose files into subfolders bas
 5. Moves files into their target folders
 6. Optionally extracts all archives (`--unarchive`)
 
+With `--archives-only`, step 1 collects only archive files (`.zip`, `.rar`, `.7z`, `.tar`, `.gz`, `.bz2`, including `.part` downloads) — other loose files are left untouched.
+
 **Sort-specific options:**
 - `-u, --unarchive`: Extract all archives into their root folders after sorting
+- `-a, --archives-only`: Process only archive files, leaving other loose files untouched
+
+**Examples:**
+
+Group downloaded archives of the same author into one folder and extract them
+(each `Author #N.zip` lands in `Author/` and its contents are unpacked there):
+
+```bash
+collection-sorter sort ~/Downloads/collection -u -a
+```
+
+Preview what would happen without changing anything:
+
+```bash
+collection-sorter sort ~/Downloads/collection -u -a --dry-run
+```
+
+Sort all loose files (including non-archives) into subfolders, matching
+existing folders where possible:
+
+```bash
+collection-sorter sort ~/Pictures/uploads
+```
+
+> **Note:** archive extraction supports ZIP archives. Other archive types
+> (`.rar`, `.7z`, ...) are still grouped into their target folders, but their
+> contents are not extracted.
 
 ## Common Options
 

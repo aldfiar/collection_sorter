@@ -45,6 +45,7 @@ class SortProcessor:
         dry_run: bool = False,
         interactive: bool = False,
         unarchive: bool = False,
+        archives_only: bool = False,
         archive_extensions: Optional[List[str]] = None,
         duplicate_handler: Optional[DuplicateHandler] = None,
     ):
@@ -55,6 +56,8 @@ class SortProcessor:
             dry_run: If True, simulate without making changes
             interactive: If True, prompt for confirmations
             unarchive: If True, extract archives after sorting
+            archives_only: If True, process only archive files and
+                leave other loose files untouched
             archive_extensions: Recognized archive extensions
             duplicate_handler: Handler for duplicate files
         """
@@ -62,6 +65,7 @@ class SortProcessor:
         self.dry_run = dry_run
         self.interactive = interactive
         self.unarchive = unarchive
+        self.archives_only = archives_only
         self.archive_extensions: Set[str] = set(
             archive_extensions or [".zip", ".rar", ".7z", ".tar", ".gz", ".bz2"]
         )
@@ -229,9 +233,7 @@ class SortProcessor:
                 )
         return errors
 
-    def _move_items(
-        self, items: List[Path], target_path: Path
-    ) -> List[OperationError]:
+    def _move_items(self, items: List[Path], target_path: Path) -> List[OperationError]:
         """Move items into the target folder.
 
         Args:
@@ -243,6 +245,13 @@ class SortProcessor:
         """
         errors: List[OperationError] = []
         for item in items:
+            if item == target_path:
+                # Target folder path collides with the item itself
+                # (loose file whose root name equals its own name)
+                logger.warning(
+                    f"Skipping {item.name}: it would be its own target folder"
+                )
+                continue
             dest = target_path / item.name
             if dest.exists() and dest != item:
                 logger.warning(f"Target already exists, skipping: {dest}")
@@ -287,6 +296,10 @@ class SortProcessor:
 
             if item.is_dir():
                 existing_folders[item.name.lower()] = item
+            elif self.archives_only and not self._is_archive(item):
+                # Archives-only mode: leave non-archive files untouched
+                logger.debug(f"Skipping non-archive file: {item.name}")
+                continue
             else:
                 loose_items.append(item)
 

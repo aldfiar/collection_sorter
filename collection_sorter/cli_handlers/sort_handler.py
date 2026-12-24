@@ -32,6 +32,7 @@ class SortCommandHandler(CommandHandler):
         self,
         sources: List[str],
         unarchive: bool = False,
+        archives_only: bool = False,
         dry_run: bool = False,
         interactive: bool = False,
         duplicate_strategy: Optional[str] = None,
@@ -43,6 +44,7 @@ class SortCommandHandler(CommandHandler):
         Args:
             sources: List containing the source directory path
             unarchive: Whether to extract archives after sorting
+            archives_only: Whether to process only archive files
             dry_run: Whether to simulate operations
             interactive: Whether to prompt for confirmation
             duplicate_strategy: Strategy for handling duplicates
@@ -59,6 +61,7 @@ class SortCommandHandler(CommandHandler):
             config=config or {},
         )
         self.unarchive = unarchive
+        self.archives_only = archives_only
 
     def handle(self) -> Result[Dict[str, Any], List[OperationError]]:
         """Handle the sort command.
@@ -83,6 +86,7 @@ class SortCommandHandler(CommandHandler):
                 dry_run=self.dry_run,
                 interactive=self.interactive,
                 unarchive=self.unarchive,
+                archives_only=self.archives_only,
                 duplicate_handler=self.duplicate_handler,
             )
 
@@ -157,6 +161,7 @@ class SortCommandHandler(CommandHandler):
         dry_run = params.get("dry_run", False)
         interactive = params.get("interactive", False)
         unarchive = params.get("unarchive", False)
+        archives_only = params.get("archives_only", False)
         duplicate_strategy = params.get("duplicate_strategy")
         duplicates_dir = params.get("duplicates_dir")
 
@@ -166,6 +171,7 @@ class SortCommandHandler(CommandHandler):
         return cls(
             sources=sources,
             unarchive=unarchive or sort_config.get("unarchive", False),
+            archives_only=archives_only or sort_config.get("archives_only", False),
             dry_run=dry_run,
             interactive=interactive,
             duplicate_strategy=duplicate_strategy,

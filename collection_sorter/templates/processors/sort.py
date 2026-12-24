@@ -20,10 +20,13 @@ logger = logging.getLogger("processors.sort")
 
 # Regex patterns for root name extraction
 DUPLICATE_INDEX_PATTERN = re.compile(r"\(\d+\)$")
-ISSUE_NUMBER_PATTERN = re.compile(r"\s*#\d+(,\d+)*$")
+# Issue number possibly followed by a set title ("#321 - Monochrome Maid"):
+# everything from the issue number to the end is stripped for root naming
+ISSUE_TITLE_PATTERN = re.compile(r"\s*#\d+(,\d+)*.*$")
+# Non-anchored search used to locate the issue number anywhere in a name
+ISSUE_SEARCH_PATTERN = re.compile(r"#\d+(,\d+)*")
 HASH_SUFFIX_PATTERN = re.compile(r"\.[a-zA-Z0-9]{7,10}$")
 ARCHIVE_EXTENSIONS = {".zip", ".rar", ".7z", ".tar", ".gz", ".bz2", ".tar.gz"}
-SEPARATOR_CHARS = {" ", "_", "#"}
 
 
 class SortProcessor:
@@ -309,7 +312,8 @@ class SortProcessor:
         """Extract root name from a filename by stripping suffixes.
 
         Strips in order: .part, archive extension, hash suffix,
-        duplicate index (N), issue number #N.
+        duplicate index (N), issue number #N with optional set title
+        ("#321 - Monochrome Maid").
 
         Args:
             filename: The filename to process
@@ -340,21 +344,50 @@ class SortProcessor:
         # Step 4: Strip duplicate indicator (1), (2), etc.
         name = DUPLICATE_INDEX_PATTERN.sub("", name)
 
-        # Step 5: Strip issue number #N or #N,M
-        name = ISSUE_NUMBER_PATTERN.sub("", name)
+        # Step 5: Strip issue number #N (optionally "#N,M") and any
+        # set title that follows it, so titled sets of one author
+        # group under the author's root name
+        name = ISSUE_TITLE_PATTERN.sub("", name)
 
         # Step 6: Strip trailing spaces, underscores, dots
         name = name.rstrip(" ._.")
 
         return name
 
+    @staticmethod
+    def _normalize_name(name: str) -> str:
+        """Normalize a name for folder matching.
+
+        Lowercases, unescapes HTML entities, strips a trailing archive
+        extension, and collapses separator characters (spaces, dashes,
+        underscores, dots) into single underscores so that naming
+        variants like "Mik Allen - Miakanayuri" and
+        "mik allen _ miakanayuri" compare equal.
+
+        Args:
+            name: The name to normalize
+
+        Returns:
+            The normalized name
+        """
+        normalized = name.lower().strip()
+        normalized = normalized.replace("&amp;", "&")
+        for ext in sorted(ARCHIVE_EXTENSIONS, key=len, reverse=True):
+            if normalized.endswith(ext):
+                normalized = normalized[: -len(ext)]
+                break
+        normalized = re.sub(r"[\s_\-.]+", "_", normalized)
+        return normalized.strip("_")
+
     def _match_to_folder(
         self, root_name: str, existing_folders: Dict[str, Path]
     ) -> Optional[Path]:
         """Match a root name to an existing folder.
 
-        Tries exact match (case-insensitive) first, then prefix match
-        with separator boundary. Prefers longest prefix match.
+        Compares normalized names. Tries exact match first, then prefix
+        match in both directions (folder prefix of root, or root prefix
+        of folder) with an underscore separator boundary. Prefers the
+        longest match.
 
         Args:
             root_name: The extracted root name
@@ -363,30 +396,36 @@ class SortProcessor:
         Returns:
             Matching folder Path or None if no match
         """
-        root_lower = root_name.lower()
+        root_norm = self._normalize_name(root_name)
 
-        # Exact match (case-insensitive)
-        if root_lower in existing_folders:
-            return existing_folders[root_lower]
+        # Exact match on normalized names
+        for folder_name, folder_path in existing_folders.items():
+            if self._normalize_name(folder_name) == root_norm:
+                return folder_path
 
-        # Prefix match with separator boundary - prefer longest match
+        # Prefix match in both directions - prefer longest match
         best_match: Optional[Path] = None
         best_match_len = 0
 
         for folder_name, folder_path in existing_folders.items():
-            if len(folder_name) <= best_match_len:
-                continue
+            folder_norm = self._normalize_name(folder_name)
+            match_len = 0
 
-            if root_lower.startswith(folder_name):
-                # Check separator boundary
-                remainder = root_lower[len(folder_name) :]
-                if remainder and remainder[0] not in SEPARATOR_CHARS:
-                    # No separator - skip this match
-                    if not remainder.startswith(" - "):
-                        continue
+            if root_norm.startswith(folder_norm) and len(root_norm) > len(folder_norm):
+                # Folder name is a prefix of the root name
+                if root_norm[len(folder_norm)] == "_":
+                    match_len = len(folder_norm)
+            elif folder_norm.startswith(root_norm) and len(folder_norm) > len(
+                root_norm
+            ):
+                # Root name is a prefix of the folder name
+                # (e.g. root "toxic +" vs folder "toxic +_october")
+                if folder_norm[len(root_norm)] == "_":
+                    match_len = len(folder_norm)
 
+            if match_len > best_match_len:
                 best_match = folder_path
-                best_match_len = len(folder_name)
+                best_match_len = match_len
 
         return best_match
 
@@ -458,15 +497,20 @@ class SortProcessor:
         return to_keep, to_delete
 
     def _extract_issue_number(self, filename: str) -> str:
-        """Extract issue number from filename for grouping duplicates.
+        """Extract a duplicate-group key from filename.
 
-        Strips suffixes before searching for the issue number pattern.
+        The key is the issue number plus the normalized set title that
+        follows it (if any), so titled sets of the same issue
+        ("#321 - Monochrome Maid" vs "#321 - Rosalina Lingerie") are
+        not treated as duplicates of each other, while true duplicates
+        ("#387" vs "#387(1)") still share a key.
 
         Args:
             filename: The filename to process
 
         Returns:
-            Issue number string, or empty string if no issue number found
+            Duplicate-group key string, or empty string if no issue
+            number found
         """
         name = filename
 
@@ -484,10 +528,15 @@ class SortProcessor:
         name = HASH_SUFFIX_PATTERN.sub("", name)
         name = DUPLICATE_INDEX_PATTERN.sub("", name)
 
-        # Now search for issue number
-        match = ISSUE_NUMBER_PATTERN.search(name)
+        # Now search for issue number anywhere in the name
+        match = ISSUE_SEARCH_PATTERN.search(name)
         if match:
-            return match.group(0).strip()
+            issue = match.group(0)
+            # Include the title after the issue number in the key
+            title = self._normalize_name(name[match.end() :])
+            if title:
+                return f"{issue}|{title}"
+            return issue
         return ""
 
     def _is_archive(self, path: Path) -> bool:

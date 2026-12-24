@@ -100,6 +100,28 @@ class TestExtractRootName(unittest.TestCase):
         result = self.processor._extract_root_name("fishy.cosplay #2.zip")
         self.assertEqual(result, "fishy.cosplay")
 
+    def test_issue_with_title_stripped(self):
+        """Peachmilky #321 - Monochrome Maid.zip -> Peachmilky"""
+        result = self.processor._extract_root_name(
+            "Peachmilky #321 - Monochrome Maid.zip"
+        )
+        self.assertEqual(result, "Peachmilky")
+
+    def test_issue_with_date_title_stripped(self):
+        """Caticornplay #241 - 2024-04.7z -> Caticornplay"""
+        result = self.processor._extract_root_name("Caticornplay #241 - 2024-04.7z")
+        self.assertEqual(result, "Caticornplay")
+
+    def test_plain_issue_still_stripped(self):
+        """Aminova Inna #257.zip -> Aminova Inna (trailing issue regression)"""
+        result = self.processor._extract_root_name("Aminova Inna #257.zip")
+        self.assertEqual(result, "Aminova Inna")
+
+    def test_title_without_issue_kept(self):
+        """Names without issue numbers keep their title."""
+        result = self.processor._extract_root_name("Hackee - Bride 2B.zip")
+        self.assertEqual(result, "Hackee - Bride 2B")
+
 
 class TestMatchToFolder(unittest.TestCase):
     """Tests for SortProcessor._match_to_folder."""
@@ -170,6 +192,41 @@ class TestMatchToFolder(unittest.TestCase):
     def test_empty_folders(self):
         """Empty folder dict returns None."""
         result = self.processor._match_to_folder("anything", {})
+        self.assertIsNone(result)
+
+    def test_bidirectional_prefix_root_shorter(self):
+        """Root shorter than folder: 'Toxic +' matches 'toxic +_october'."""
+        folders = self._make_folders(["toxic +_october"])
+        result = self.processor._match_to_folder("Toxic +", folders)
+        self.assertIsNotNone(result)
+        self.assertEqual(result.name, "toxic +_october")
+
+    def test_bidirectional_prefix_folder_with_issue(self):
+        """Folder with issue suffix: root 'm0llb - ellie_grau' matches
+        'm0llb - ellie_grau #31'."""
+        folders = self._make_folders(["m0llb - ellie_grau #31"])
+        result = self.processor._match_to_folder("m0llb - ellie_grau", folders)
+        self.assertIsNotNone(result)
+
+    def test_normalized_separators_exact_match(self):
+        """'Mik Allen - Miakanayuri' matches 'mik allen _ miakanayuri'."""
+        folders = self._make_folders(["mik allen _ miakanayuri"])
+        result = self.processor._match_to_folder("Mik Allen - Miakanayuri", folders)
+        self.assertIsNotNone(result)
+        self.assertEqual(result.name, "mik allen _ miakanayuri")
+
+    def test_html_entity_normalized(self):
+        """'Rosaria & Eula' matches folder with '&amp;' entity."""
+        folders = self._make_folders(["kronidovna, albredo ︱ rosaria &amp; eula.zip"])
+        result = self.processor._match_to_folder(
+            "Kronidovna, albredo ︱ Rosaria & Eula", folders
+        )
+        self.assertIsNotNone(result)
+
+    def test_no_boundary_no_bidirectional_match(self):
+        """Prefix without separator boundary must not match in reverse."""
+        folders = self._make_folders(["toxicplusextra"])
+        result = self.processor._match_to_folder("ToxicPlus", folders)
         self.assertIsNone(result)
 
 
@@ -252,6 +309,27 @@ class TestResolveDuplicates(unittest.TestCase):
         # f1 is 300 bytes and valid, f3 is 200 bytes and valid
         self.assertEqual(len(to_keep), 1)
         self.assertEqual(len(to_delete), 2)
+
+    def test_titled_sets_same_issue_both_kept(self):
+        """Titled sets of the same issue number are NOT duplicates."""
+        f1 = self._create_file(
+            "Peachmilky #321 - Monochrome Maid.zip", 100, is_archive=True
+        )
+        f2 = self._create_file(
+            "Peachmilky #321 - Rosalina Lingerie.zip", 200, is_archive=True
+        )
+        to_keep, to_delete = self.processor._resolve_duplicates([f1, f2])
+        self.assertEqual(len(to_keep), 2)
+        self.assertEqual(len(to_delete), 0)
+
+    def test_true_duplicates_with_titles_resolved(self):
+        """Same file, same title: '#25 - X' vs '#25 - X(1)' keeps largest."""
+        f1 = self._create_file("Artist #25 - Neon City.zip", 300, is_archive=True)
+        f2 = self._create_file("Artist #25 - Neon City(1).zip", 100, is_archive=True)
+        to_keep, to_delete = self.processor._resolve_duplicates([f1, f2])
+        self.assertEqual(len(to_keep), 1)
+        self.assertEqual(len(to_delete), 1)
+        self.assertIn(f1, to_keep)
 
 
 class TestFullSortWorkflow(unittest.TestCase):
@@ -398,6 +476,41 @@ class TestFullSortWorkflow(unittest.TestCase):
 
         self.assertTrue(result.is_success())
         self.assertTrue((folder / "win_winry_153.zip").exists())
+
+    def test_titled_sets_consolidate_into_one_folder(self):
+        """Titled sets of one author all land in the author's folder."""
+        self._create_zip(self.temp_dir / "Peachmilky.zip")
+        self._create_zip(self.temp_dir / "Peachmilky #321 - Monochrome Maid.zip")
+        self._create_zip(self.temp_dir / "Peachmilky #321 - Rosalina Lingerie.zip")
+        self._create_zip(self.temp_dir / "Peachmilky #325 - Asuka.zip")
+
+        processor = SortProcessor(source_path=self.temp_dir, archives_only=True)
+        result = processor.execute()
+
+        self.assertTrue(result.is_success())
+        stats = result.unwrap()
+        # One folder, all four sets kept (nothing deleted as duplicate)
+        peachmilky = self.temp_dir / "Peachmilky"
+        self.assertTrue(peachmilky.exists())
+        self.assertEqual(stats["folders_created"], 1)
+        self.assertEqual(stats["files_deleted"], 0)
+        self.assertEqual(stats["files_moved"], 4)
+        self.assertEqual(len(list(peachmilky.iterdir())), 4)
+
+    def test_root_matches_longer_existing_folder(self):
+        """Root that is a prefix of an existing folder moves into it."""
+        folder = self.temp_dir / "toxic +_october"
+        folder.mkdir()
+
+        self._create_zip(self.temp_dir / "Toxic +.zip")
+
+        processor = SortProcessor(source_path=self.temp_dir, archives_only=True)
+        result = processor.execute()
+
+        self.assertTrue(result.is_success())
+        # No new folder created - file went into the existing one
+        self.assertEqual(result.unwrap()["folders_created"], 0)
+        self.assertTrue((folder / "Toxic +.zip").exists())
 
 
 class TestUnarchiveOption(unittest.TestCase):

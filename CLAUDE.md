@@ -8,6 +8,7 @@ Collection Sorter is a command-line tool for organizing file collections with a 
 - Video file renaming (detecting season/episode information)
 - Batch renaming operations (pattern-based file renaming)
 - Archive creation (ZIP files from directories)
+- Folder sorting (grouping loose files into subfolders by name similarity)
 
 ## Architecture
 - **Design Patterns**:
@@ -25,8 +26,8 @@ Collection Sorter is a command-line tool for organizing file collections with a 
 
 ## Build and Test Commands
 - Install: `pip install -e .` or `poetry install`
-- Run tests: `pytest collection_sorter/tests/`
-- Run specific test: `pytest collection_sorter/tests/test_archive.py::TestArchivedCollection::test_exists`
+- Run tests: `pytest tests/`
+- Run specific test: `pytest tests/templates/processors/test_sort.py`
 - Lint code: `black collection_sorter/ && isort collection_sorter/ && flake8 collection_sorter/`
 - Type check: `mypy collection_sorter/`
 - Generate config template: `python -m collection_sorter.cli generate-config --format yaml`
@@ -55,6 +56,7 @@ Collection Sorter is a command-line tool for organizing file collections with a 
 - **Core Logic**:
   - `collection_sorter/manga/manga.py`: Manga file parsing and processing
   - `collection_sorter/templates/templates.py`: Template method implementations
+  - `collection_sorter/templates/processors/sort.py`: Folder sort processor (root name extraction, matching, duplicate resolution)
   - `collection_sorter/files/`: File and path handling utilities
 
 - **Error Handling**:

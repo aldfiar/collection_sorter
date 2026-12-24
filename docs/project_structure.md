@@ -24,6 +24,7 @@ collection_sorter/
 │   ├── base_handler.py         # Base handler classes
 │   ├── manga_handler.py
 │   ├── rename_handler.py
+│   ├── sort_handler.py
 │   ├── video_handler.py
 │   └── zip_handler.py
 ├── cli_patterns/               # Command dispatching
@@ -72,6 +73,7 @@ collection_sorter/
 │       ├── base.py             # Base validation framework
 │       ├── manga.py            # Manga processor with validation
 │       ├── rename.py           # Rename processor with validation
+│       ├── sort.py             # Folder sort processor
 │       └── video.py            # Video processor with validation
 └── visualize/                  # User interface components
     ├── __init__.py
@@ -84,6 +86,9 @@ collection_sorter/
 ```
 docs/
 ├── configuration.md            # Configuration system documentation
+├── folder_sort/                # Sort command documentation
+│   ├── plan.md                # Feature plan and architecture
+│   └── todo.md                # Implementation checklist
 ├── patterns/                   # Design pattern documentation
 │   └── manga_migration.md      # Manga processor migration guide
 ├── project_structure.md        # This file
@@ -148,6 +153,7 @@ tests/
 │   ├── __init__.py
 │   ├── test_direct_manga_processor.py
 │   ├── test_rename_processor.py
+│   ├── test_sort_handler.py
 │   ├── test_video_processor.py
 │   └── test_zip_processor.py
 ├── common/                 # Tests for common components
@@ -176,6 +182,7 @@ tests/
 │       ├── test_base.py    # Tests for validation framework
 │       ├── test_manga.py   # Tests for manga processor
 │       ├── test_rename.py  # Tests for rename processor
+│       ├── test_sort.py    # Tests for sort processor
 │       └── test_video.py   # Tests for video processor
 ├── test_cli_integration.py # End-to-end CLI tests
 ├── test_cli_manga_integration.py

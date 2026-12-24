@@ -38,16 +38,16 @@ class TestExtractRootName(unittest.TestCase):
 
     def test_hash_suffix_and_part(self):
         """Rea Ready - Alison Lip - Ari #25(1).ts0RuBna.zip.part
-        -> Rea Ready - Alison Lip - Ari"""
+        -> Rea Ready"""
         result = self.processor._extract_root_name(
             "Rea Ready - Alison Lip - Ari #25(1).ts0RuBna.zip.part"
         )
-        self.assertEqual(result, "Rea Ready - Alison Lip - Ari")
+        self.assertEqual(result, "Rea Ready")
 
     def test_multi_word_name(self):
-        """Alice Cookie - Candycookie #19.zip -> Alice Cookie - Candycookie"""
+        """Alice Cookie - Candycookie #19.zip -> Alice Cookie"""
         result = self.processor._extract_root_name("Alice Cookie - Candycookie #19.zip")
-        self.assertEqual(result, "Alice Cookie - Candycookie")
+        self.assertEqual(result, "Alice Cookie")
 
     def test_already_clean(self):
         """Byoru.zip -> Byoru"""
@@ -55,14 +55,14 @@ class TestExtractRootName(unittest.TestCase):
         self.assertEqual(result, "Byoru")
 
     def test_7z_archive(self):
-        """2B Black Bride - BTS.7z -> 2B Black Bride - BTS"""
+        """2B Black Bride - BTS.7z -> 2B Black Bride"""
         result = self.processor._extract_root_name("2B Black Bride - BTS.7z")
-        self.assertEqual(result, "2B Black Bride - BTS")
+        self.assertEqual(result, "2B Black Bride")
 
     def test_rar_archive(self):
-        """蠢沫沫 - 花丛婚纱.rar -> 蠢沫沫 - 花丛婚纱"""
+        """蠢沫沫 - 花丛婚纱.rar -> 蠢沫沫"""
         result = self.processor._extract_root_name("蠢沫沫 - 花丛婚纱.rar")
-        self.assertEqual(result, "蠢沫沫 - 花丛婚纱")
+        self.assertEqual(result, "蠢沫沫")
 
     def test_no_extension(self):
         """SomeName #42 -> SomeName"""
@@ -117,10 +117,27 @@ class TestExtractRootName(unittest.TestCase):
         result = self.processor._extract_root_name("Aminova Inna #257.zip")
         self.assertEqual(result, "Aminova Inna")
 
-    def test_title_without_issue_kept(self):
-        """Names without issue numbers keep their title."""
-        result = self.processor._extract_root_name("Hackee - Bride 2B.zip")
-        self.assertEqual(result, "Hackee - Bride 2B")
+    def test_title_collapsed_without_issue(self):
+        """Author - Title collapses to the author even without #N."""
+        result = self.processor._extract_root_name("Purin - 2B nun.zip")
+        self.assertEqual(result, "Purin")
+
+    def test_title_collapse_multi_dash(self):
+        """Multi-dash alias names take the first segment."""
+        result = self.processor._extract_root_name(
+            "Daria Flora - Дарья Флора - floradaria #12.zip"
+        )
+        self.assertEqual(result, "Daria Flora")
+
+    def test_title_collapse_double_space_after_dash(self):
+        """'Michi Kyunn -  Fox Weiss.zip' -> 'Michi Kyunn' (double space)."""
+        result = self.processor._extract_root_name("Michi Kyunn -  Fox Weiss.zip")
+        self.assertEqual(result, "Michi Kyunn")
+
+    def test_nospace_dash_kept(self):
+        """Dashes without spaces are part of the name."""
+        result = self.processor._extract_root_name("Byoru-Mai Cowgirl.zip")
+        self.assertEqual(result, "Byoru-Mai Cowgirl")
 
 
 class TestMatchToFolder(unittest.TestCase):
@@ -497,6 +514,26 @@ class TestFullSortWorkflow(unittest.TestCase):
         self.assertEqual(stats["files_moved"], 4)
         self.assertEqual(len(list(peachmilky.iterdir())), 4)
 
+    def test_author_title_zip_merges_into_existing_author_folder(self):
+        """'Purin - 2B nun.zip' joins the existing 'Purin #33' folder."""
+        purin = self.temp_dir / "Purin #33"
+        purin.mkdir()
+        (purin / "existing.jpg").write_bytes(b"x" * 10)
+
+        zip_path = self.temp_dir / "Purin - 2B nun.zip"
+        with zipfile.ZipFile(zip_path, "w") as zf:
+            zf.writestr("page1.jpg", "image data")
+
+        processor = SortProcessor(source_path=self.temp_dir, archives_only=True)
+        result = processor.execute()
+
+        self.assertTrue(result.is_success())
+        stats = result.unwrap()
+        # No new folder - everything lands in the existing author folder
+        self.assertEqual(stats["folders_created"], 0)
+        self.assertFalse((self.temp_dir / "Purin").exists())
+        self.assertTrue((purin / "Purin - 2B nun.zip").exists())
+
     def test_root_matches_longer_existing_folder(self):
         """Root that is a prefix of an existing folder moves into it."""
         folder = self.temp_dir / "toxic +_october"
@@ -780,7 +817,7 @@ class TestComplexScenario(unittest.TestCase):
         self.assertTrue((self.temp_dir / "Byoru" / "Byoru #724.zip").exists())
 
         # Check new folder was created
-        rea_folder = self.temp_dir / "Rea Ready - Alison Lip - Ari"
+        rea_folder = self.temp_dir / "Rea Ready"
         self.assertTrue(rea_folder.exists())
         self.assertTrue((rea_folder / "Rea Ready - Alison Lip - Ari #25.zip").exists())
         self.assertTrue((rea_folder / "Rea Ready - Alison Lip - Ari #28.zip").exists())

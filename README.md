@@ -142,7 +142,7 @@ The sort command scans a directory and organizes loose files into subfolders bas
 
 **How it works:**
 1. Scans for existing subfolders and loose files
-2. Extracts root names from filenames (e.g., `win_winry #543.zip` -> `win_winry`; titled sets like `Artist #321 - Set Name.zip` group under `Artist`)
+2. Extracts root names from filenames (e.g., `win_winry #543.zip` -> `win_winry`; titled sets like `Artist #321 - Set Name.zip` and `Author - Title` names like `Purin - 2B nun.zip` group under the author's name)
 3. Matches files to existing folders (normalized exact match, then prefix match in both directions — `Toxic +` joins existing `toxic +_october`) or creates new ones
 4. Resolves duplicates by keeping the largest valid archive (titled sets of the same issue are kept separately)
 5. Moves files into their target folders

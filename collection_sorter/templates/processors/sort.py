@@ -349,8 +349,13 @@ class SortProcessor:
         # group under the author's root name
         name = ISSUE_TITLE_PATTERN.sub("", name)
 
-        # Step 6: Strip trailing spaces, underscores, dots
-        name = name.rstrip(" ._.")
+        # Step 6: Collapse "Author - Title" names to the author part,
+        # taking the first " - " segment (e.g. "Purin - 2B nun" ->
+        # "Purin", "Daria Flora - alias - alias" -> "Daria Flora")
+        name = name.split(" - ")[0]
+
+        # Step 7: Strip trailing spaces, underscores, dots, dashes
+        name = name.rstrip(" ._-")
 
         return name
 
